@@ -1,0 +1,1639 @@
+#include <PFrame.h>
+#include <Fonts/FreeMonoBold9pt7b.h>
+
+// comment out unused bitmaps to reduce code space used
+#include "bitmaps/Bitmaps80x128.h"  // 1.02" b/w
+#include "bitmaps/Bitmaps152x152.h" // 1.54" b/w
+#include "bitmaps/Bitmaps200x200.h" // 1.54" b/w
+#include "bitmaps/Bitmaps104x212.h" // 2.13" b/w flexible GDEW0213I5F
+#include "bitmaps/Bitmaps128x250.h" // 2.13" b/w
+#include "bitmaps/Bitmaps128x296.h" // 2.9"  b/w
+#include "bitmaps/Bitmaps152x296.h" // 2.6"  b/w
+#include "bitmaps/Bitmaps176x264.h" // 2.7"  b/w
+#include "bitmaps/Bitmaps240x360.h" // 3.1" b/w
+#include "bitmaps/Bitmaps240x416.h" // 3.71"  b/w
+#include "bitmaps/Bitmaps400x300.h" // 4.2"  b/w
+#include "bitmaps/Bitmaps648x480.h" // 5.38"  b/w
+#include "bitmaps/Bitmaps640x384.h" // 7.5"  b/w
+#include "bitmaps/Bitmaps800x480.h" // 7.5"  b/w
+#include "bitmaps/Bitmaps3c200x200.h" // 1.54" b/w/r
+#include "bitmaps/Bitmaps3c104x212.h" // 2.13" b/w/r
+#include "bitmaps/Bitmaps3c128x250.h" // 2.13" b/w/r
+#include "bitmaps/Bitmaps3c128x296.h" // 2.9"  b/w/r
+#include "bitmaps/Bitmaps3c152x296.h" // 2.66" b/w/r
+#include "bitmaps/Bitmaps3c176x264.h" // 2.7"  b/w/r
+#include "bitmaps/Bitmaps3c400x300.h" // 4.2"  b/w/r
+#include "bitmaps/Bitmaps3c648x480.h" // 5.83" b/w/r
+#include "bitmaps/Bitmaps3c800x480.h" // 7.5"  b/w/r
+
+void setup(){
+  M5.begin();
+
+  helloWorld();                     delay(1000);
+  helloFullScreenPartialMode();     delay(1000);
+  Serial.println("Finish");
+  helloArduino();                   delay(1000);
+  helloEpaper();                    delay(1000);
+  helloValue(123.9, 1);             delay(1000);
+  showFont("FreeMonoBold9pt7b", &FreeMonoBold9pt7b);      delay(1000);
+  showFont("glcdfont", 0);          delay(1000);
+  drawGrid();
+  drawBitmaps();
+  drawGraphics();
+  
+  showPartialUpdate();              delay(1000);
+  drawCornerTest();
+  showBox(16, 16, 48, 32, false);
+  showBox(16, 56, 48, 32, true);
+  M5.Ink.powerOff();
+  deepSleepTest();
+  Serial.println("setup done");
+  M5.Ink.end();
+}
+
+void loop()
+{
+}
+
+const char HelloWorld[] = "Hello World!";
+const char HelloArduino[] = "Hello Arduino!";
+const char HelloEpaper[] = "Hello E-Paper!";
+
+void helloWorld(){
+  int16_t  tbx, tby; 
+  uint16_t tbw, tbh;
+  
+  M5.Ink.setFont(&FreeMonoBold9pt7b);
+  M5.Ink.setTextColor(GxEPD_BLACK);
+  
+  M5.Ink.getTextBounds(HelloWorld, 0, 0, &tbx, &tby, &tbw, &tbh);
+  // center bounding box by transposition of origin:
+  uint16_t x = ((M5.Ink.width()  - tbw) / 2) - tbx;
+  uint16_t y = ((M5.Ink.height() - tbh) / 2) - tby;
+  M5.Ink.setFullWindow();
+  M5.Ink.firstPage();
+  do{
+    M5.Ink.fillScreen(GxEPD_WHITE);
+    M5.Ink.setCursor(x, y);
+    M5.Ink.print(HelloWorld);
+  }while (M5.Ink.nextPage());
+}
+void helloWorldForDummies(){
+  //Serial.println("helloWorld");
+  const char text[] = "Hello World!";
+  // 大部份的電子紙的原生配向都是寬度<高度 (立式)，特別是小尺寸型號。
+  // 在 GxEPD2 中旋轉 0 是使用原生配向 (大部份的 TFT 開發庫使用 0 來作立式配向)
+  // 將 rotation 設為 1 (向右旋轉 90 度) 來取得足夠的顯示空間 (橫向)
+  M5.Ink.setRotation(1);
+  // 選擇 Adafruit_GFX 中適合的字體
+  M5.Ink.setFont(&FreeMonoBold9pt7b);
+  // 在電子紙中於白底上顯示黑色閱讀較舒服
+  M5.Ink.setTextColor(GxEPD_BLACK);
+  // Adafruit_GFX 有一些方便的方法 getTextBounds() 以偵測實際使用字型的文字邊界框
+  int16_t tbx, tby; uint16_t tbw, tbh;                            // 邊界框
+  M5.Ink.getTextBounds(text, 0, 0, &tbx, &tby, &tbw, &tbh);       // 幸運地適用於原點 0, 0 (負的 tby!)
+  // 用平移原點來達成置中的邊界框:
+  uint16_t x = ((M5.Ink.width() - tbw) / 2) - tbx;
+  uint16_t y = ((M5.Ink.height() - tbh) / 2) - tby;
+  // 全屏模式其實是初始化模式
+  M5.Ink.setFullWindow();
+  // 在這裏使用了分頁繪製，即使處理器有足夠的記憶體作全屏緩衝
+  // 因此這個功能可用於任何開發板。
+  // 對比代碼及執行時間其成本是微不足道的
+  // 在這裏通知繪圖類別使用分頁繪圖模式
+  M5.Ink.firstPage();
+  do
+  {
+    // 這部份的代碼會依需要被執行多次
+    // 對比來說全屏緩衝就只會被執行一次
+    // 【重要】: 每次代都需要被以相同方法繪製，要避免出現奇怪的結果
+    // 請將有可能被變更的值改為拷貝，請勿於此迴圈中讀取類比或腳位值!
+    M5.Ink.fillScreen(GxEPD_WHITE);         // 將背景設成白色 (將緩衝用白色值填充)
+    M5.Ink.setCursor(x, y);                 // 設置要列印文字的位置
+    M5.Ink.print(text);                     // 列出一些文字
+    // 會被多次執行部份結束
+  }
+  // 通知繪圖類別將緩衝內容(分頁)傳送給控制器緩衝
+  // 當最後分頁傳送完後繪圖類別會命令控制器刷新螢幕
+  // 當還有其它分頁需要繪製及傳送時會回傳 true 
+  // 當最後一個分頁被傳送且螢幕不使用快速部份刷新後會回傳 false 
+  // 當使用快速局刷且控制器緩衝被寫入一次以上會回傳 false, 為了使差別緩衝相同
+  // (在全屏緩衝中使用快速局刷，緩衝會被再傳送一次，因此會回傳 false )
+  while (M5.Ink.nextPage());
+  //Serial.println("helloWorld done");
+}
+void helloFullScreenPartialMode(){
+  //Serial.println("helloFullScreenPartialMode");
+  const char fullscreen[] = "full screen update";
+  const char fpm[] = "fast partial mode";
+  const char spm[] = "slow partial mode";
+  const char npm[] = "no partial mode";
+   
+  M5.Ink.setPartialWindow(0, 0, M5.Ink.width(), M5.Ink.height());
+  M5.Ink.setFont(&FreeMonoBold9pt7b);
+  M5.Ink.setTextColor(GxEPD_BLACK);
+  const char* updatemode;
+  if (M5.Ink.epd2.hasFastPartialUpdate)
+  {
+    updatemode = fpm;
+  }
+  else if (M5.Ink.epd2.hasPartialUpdate)
+  {
+    updatemode = spm;
+  }
+  else
+  {
+    updatemode = npm;
+  }
+  // do this outside of the loop
+  int16_t tbx, tby; uint16_t tbw, tbh;
+  // center update text
+  M5.Ink.getTextBounds(fullscreen, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t utx = ((M5.Ink.width() - tbw) / 2) - tbx;
+  uint16_t uty = ((M5.Ink.height() / 4) - tbh / 2) - tby;
+  // center update mode
+  M5.Ink.getTextBounds(updatemode, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t umx = ((M5.Ink.width() - tbw) / 2) - tbx;
+  uint16_t umy = ((M5.Ink.height() * 3 / 4) - tbh / 2) - tby;
+  // center HelloWorld
+  M5.Ink.getTextBounds(HelloWorld, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t hwx = ((M5.Ink.width() - tbw) / 2) - tbx;
+  uint16_t hwy = ((M5.Ink.height() - tbh) / 2) - tby;
+  M5.Ink.firstPage();
+  do
+  {
+    M5.Ink.fillScreen(GxEPD_WHITE);
+    M5.Ink.setCursor(hwx, hwy);
+    M5.Ink.print(HelloWorld);
+    M5.Ink.setCursor(utx, uty);
+    M5.Ink.print(fullscreen);
+    M5.Ink.setCursor(umx, umy);
+    M5.Ink.print(updatemode);
+  }
+  while (M5.Ink.nextPageBW());
+  //Serial.println("helloFullScreenPartialMode done");
+}
+void helloArduino(){
+
+  M5.Ink.setFont(&FreeMonoBold9pt7b);
+  int16_t tbx, tby; uint16_t tbw, tbh;
+  M5.Ink.getTextBounds(HelloWorld, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t x = ((M5.Ink.width() - tbw) / 2) - tbx;
+  // height might be different
+  M5.Ink.getTextBounds(HelloArduino, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t y = ((M5.Ink.height() / 4) - tbh / 2) - tby; // y is base line!
+  // make the window big enough to cover (overwrite) descenders of previous text
+  uint16_t wh = FreeMonoBold9pt7b.yAdvance;
+  uint16_t wy = (M5.Ink.height() / 4) - wh / 2;
+  M5.Ink.setPartialWindow(0, wy, M5.Ink.width(), wh);
+  M5.Ink.firstPage();
+  do
+  {
+    //M5.Ink.fillScreen(GxEPD_WHITE);
+    //M5.Ink.drawRect(x, y - tbh, tbw, tbh, GxEPD_BLACK);
+    M5.Ink.setCursor(x, y);
+    M5.Ink.print(HelloArduino);
+  }
+  while (M5.Ink.nextPageBW());
+  delay(1000);
+  //Serial.println("helloArduino done");
+}
+void helloEpaper(){
+  M5.Ink.setFont(&FreeMonoBold9pt7b);
+  int16_t tbx, tby; uint16_t tbw, tbh;
+  // align with centered HelloWorld
+  M5.Ink.getTextBounds(HelloWorld, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t x = ((M5.Ink.width() - tbw) / 2) - tbx;
+  // height might be different
+  M5.Ink.getTextBounds(HelloEpaper, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t y = ((M5.Ink.height() * 3 / 4) - tbh / 2) - tby; // y is base line!
+  // make the window big enough to cover (overwrite) descenders of previous text
+  uint16_t wh = FreeMonoBold9pt7b.yAdvance;
+  uint16_t wy = (M5.Ink.height() * 3 / 4) - wh / 2;
+  M5.Ink.setPartialWindow(0, wy, M5.Ink.width(), wh);
+  M5.Ink.firstPage();
+  do
+  {
+    //M5.Ink.fillScreen(GxEPD_WHITE);
+    M5.Ink.setCursor(x, y);
+    M5.Ink.print(HelloEpaper);
+  }
+  while (M5.Ink.nextPageBW());
+  //Serial.println("helloEpaper done");
+}
+
+// test partial window issue on GDEW0213Z19 and GDEH029Z13
+void stripeTest(){
+  helloStripe(104);
+  delay(2000);
+  helloStripe(96);
+}
+
+const char HelloStripe[] = "Hello Stripe!";
+
+void helloStripe(uint16_t pw_xe) // end of partial window in physcal x direction
+{
+  //Serial.print("HelloStripe("); Serial.print(pw_xe); Serial.println(")");
+  M5.Ink.setRotation(3);
+  M5.Ink.setFont(&FreeMonoBold9pt7b);
+  M5.Ink.setTextColor(M5.Ink.epd2.hasColor ? GxEPD_RED : GxEPD_BLACK);
+  int16_t tbx, tby; uint16_t tbw, tbh;
+  M5.Ink.getTextBounds(HelloStripe, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t wh = FreeMonoBold9pt7b.yAdvance;
+  uint16_t wy = pw_xe - wh;
+  uint16_t x = ((M5.Ink.width() - tbw) / 2) - tbx;
+  uint16_t y = wy - tby;
+  M5.Ink.setPartialWindow(0, wy, M5.Ink.width(), wh);
+  M5.Ink.firstPage();
+  do
+  {
+    M5.Ink.fillScreen(GxEPD_WHITE);
+    M5.Ink.setCursor(x, y);
+    M5.Ink.print(HelloStripe);
+  }
+  while (M5.Ink.nextPage());
+  //Serial.println("HelloStripe done");
+}
+
+#if defined(ESP8266) || defined(ESP32)
+#include <StreamString.h>
+#define PrintString StreamString
+#else
+class PrintString : public Print, public String
+{
+  public:
+    size_t write(uint8_t data) override
+    {
+      return concat(char(data));
+    };
+};
+#endif
+
+void helloValue(double v, int digits)
+{
+  M5.Ink.setRotation(1);
+  M5.Ink.setFont(&FreeMonoBold9pt7b);
+  PrintString valueString;
+  valueString.print(v, digits);
+  int16_t tbx, tby; uint16_t tbw, tbh;
+  M5.Ink.getTextBounds(valueString, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t x = ((M5.Ink.width() - tbw) / 2) - tbx;
+  uint16_t y = ((M5.Ink.height() * 3 / 4) - tbh / 2) - tby; // y is base line!
+  // show what happens, if we use the bounding box for partial window
+  uint16_t wx = (M5.Ink.width() - tbw) / 2;
+  uint16_t wy = ((M5.Ink.height() * 3 / 4) - tbh / 2);
+  M5.Ink.setPartialWindow(wx, wy, tbw, tbh);
+  M5.Ink.firstPage();
+  do
+  {
+    M5.Ink.fillScreen(GxEPD_WHITE);
+    M5.Ink.setCursor(x, y);
+    M5.Ink.print(valueString);
+  }
+  while (M5.Ink.nextPageBW());
+  delay(2000);
+  // make the partial window big enough to cover the previous text
+  uint16_t ww = tbw; // remember window width
+  M5.Ink.getTextBounds(HelloEpaper, 0, 0, &tbx, &tby, &tbw, &tbh);
+  // adjust, because HelloEpaper was aligned, not centered (could calculate this to be precise)
+  ww = max(ww, uint16_t(tbw + 12)); // 12 seems ok
+  wx = (M5.Ink.width() - tbw) / 2;
+  // make the window big enough to cover (overwrite) descenders of previous text
+  uint16_t wh = FreeMonoBold9pt7b.yAdvance;
+  wy = (M5.Ink.height() * 3 / 4) - wh / 2;
+  M5.Ink.setPartialWindow(wx, wy, ww, wh);
+  // alternately use the whole width for partial window
+  //M5.Ink.setPartialWindow(0, wy, M5.Ink.width(), wh);
+  M5.Ink.firstPage();
+  do
+  {
+    M5.Ink.fillScreen(GxEPD_WHITE);
+    M5.Ink.setCursor(x, y);
+    M5.Ink.print(valueString);
+  }
+  while (M5.Ink.nextPageBW());
+  //Serial.println("helloValue done");
+}
+
+void deepSleepTest()
+{
+  //Serial.println("deepSleepTest");
+  const char hibernating[] = "hibernating ...";
+  const char wokeup[] = "woke up";
+  const char from[] = "from deep sleep";
+  const char again[] = "again";
+  M5.Ink.setRotation(1);
+  M5.Ink.setFont(&FreeMonoBold9pt7b);
+  if (M5.Ink.epd2.WIDTH < 104) M5.Ink.setFont(0);
+  M5.Ink.setTextColor(GxEPD_BLACK);
+  int16_t tbx, tby; uint16_t tbw, tbh;
+  // center text
+  M5.Ink.getTextBounds(hibernating, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t x = ((M5.Ink.width() - tbw) / 2) - tbx;
+  uint16_t y = ((M5.Ink.height() - tbh) / 2) - tby;
+  M5.Ink.setFullWindow();
+  M5.Ink.firstPage();
+  do
+  {
+    M5.Ink.fillScreen(GxEPD_WHITE);
+    M5.Ink.setCursor(x, y);
+    M5.Ink.print(hibernating);
+  }
+  while (M5.Ink.nextPage());
+  M5.Ink.hibernate();
+  delay(5000);
+  M5.Ink.getTextBounds(wokeup, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t wx = (M5.Ink.width() - tbw) / 2;
+  uint16_t wy = ((M5.Ink.height() / 3) - tbh / 2) - tby; // y is base line!
+  M5.Ink.getTextBounds(from, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t fx = (M5.Ink.width() - tbw) / 2;
+  uint16_t fy = ((M5.Ink.height() * 2 / 3) - tbh / 2) - tby; // y is base line!
+  M5.Ink.firstPage();
+  do
+  {
+    M5.Ink.fillScreen(GxEPD_WHITE);
+    M5.Ink.setCursor(wx, wy);
+    M5.Ink.print(wokeup);
+    M5.Ink.setCursor(fx, fy);
+    M5.Ink.print(from);
+  }
+  while (M5.Ink.nextPage());
+  delay(5000);
+  M5.Ink.getTextBounds(hibernating, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t hx = (M5.Ink.width() - tbw) / 2;
+  uint16_t hy = ((M5.Ink.height() / 3) - tbh / 2) - tby; // y is base line!
+  M5.Ink.getTextBounds(again, 0, 0, &tbx, &tby, &tbw, &tbh);
+  uint16_t ax = (M5.Ink.width() - tbw) / 2;
+  uint16_t ay = ((M5.Ink.height() * 2 / 3) - tbh / 2) - tby; // y is base line!
+  M5.Ink.firstPage();
+  do
+  {
+    M5.Ink.fillScreen(GxEPD_WHITE);
+    M5.Ink.setCursor(hx, hy);
+    M5.Ink.print(hibernating);
+    M5.Ink.setCursor(ax, ay);
+    M5.Ink.print(again);
+  }
+  while (M5.Ink.nextPage());
+  M5.Ink.hibernate();
+  //Serial.println("deepSleepTest done");
+}
+
+void showBox(uint16_t x, uint16_t y, uint16_t w, uint16_t h, bool partial)
+{
+  //Serial.println("showBox");
+  M5.Ink.setRotation(1);
+  if (partial)
+  {
+    M5.Ink.setPartialWindow(x, y, w, h);
+  }
+  else
+  {
+    M5.Ink.setFullWindow();
+  }
+  M5.Ink.firstPage();
+  do
+  {
+    M5.Ink.fillScreen(GxEPD_WHITE);
+    M5.Ink.fillRect(x, y, w, h, GxEPD_BLACK);
+  }
+  while (M5.Ink.nextPage());
+  //Serial.println("showBox done");
+}
+
+void drawCornerTest()
+{
+  M5.Ink.setFullWindow();
+  M5.Ink.setFont(&FreeMonoBold9pt7b);
+  M5.Ink.setTextColor(GxEPD_BLACK);
+  for (uint16_t r = 0; r <= 4; r++)
+  {
+    M5.Ink.setRotation(r);
+    M5.Ink.firstPage();
+    do
+    {
+      M5.Ink.fillScreen(GxEPD_WHITE);
+      M5.Ink.fillRect(0, 0, 8, 8, GxEPD_BLACK);
+      M5.Ink.fillRect(M5.Ink.width() - 18, 0, 16, 16, GxEPD_BLACK);
+      M5.Ink.fillRect(M5.Ink.width() - 25, M5.Ink.height() - 25, 24, 24, GxEPD_BLACK);
+      M5.Ink.fillRect(0, M5.Ink.height() - 33, 32, 32, GxEPD_BLACK);
+      M5.Ink.setCursor(M5.Ink.width() / 2, M5.Ink.height() / 2);
+      M5.Ink.print(M5.Ink.getRotation());
+    }
+    while (M5.Ink.nextPage());
+    delay(2000);
+  }
+}
+
+void showFont(const char name[], const GFXfont* f)
+{
+  M5.Ink.setFullWindow();
+  M5.Ink.setRotation(0);
+  M5.Ink.setTextColor(GxEPD_BLACK);
+  M5.Ink.firstPage();
+  do
+  {
+    drawFont(name, f);
+  }
+  while (M5.Ink.nextPage());
+}
+
+void drawFont(const char name[], const GFXfont* f)
+{
+  //M5.Ink.setRotation(0);
+  M5.Ink.fillScreen(GxEPD_WHITE);
+  M5.Ink.setTextColor(GxEPD_BLACK);
+  M5.Ink.setFont(f);
+  M5.Ink.setCursor(0, 0);
+  M5.Ink.println();
+  M5.Ink.println(name);
+  M5.Ink.println(" !\"#$%&'()*+,-./");
+  M5.Ink.println("0123456789:;<=>?");
+  M5.Ink.println("@ABCDEFGHIJKLMNO");
+  M5.Ink.println("PQRSTUVWXYZ[\\]^_");
+  if (M5.Ink.epd2.hasColor)
+  {
+    M5.Ink.setTextColor(GxEPD_RED);
+  }
+  M5.Ink.println("`abcdefghijklmno");
+  M5.Ink.println("pqrstuvwxyz{|}~ ");
+}
+
+// 局刷窗及 setPartialWindow() 方法的備註:
+// 局刷窗大小及位置是於實際X方向上的位元邊界
+// 若於偶數旋轉設定下， x 或 w 不是8的倍數時，在 setPartialWindow() 中的大小會增加, 而奇數旋轉設定下則為 y 或 h 
+// 可參見 GxEPD2_BW.h、GxEPD2_3C.h、或GxEPD2_GFX.h 中的 setPartialWindow() 方法註解
+// showPartialUpdate() purposely uses values that are not multiples of 8 to test this
+
+void showPartialUpdate()
+{
+  // some useful background
+  helloWorld();
+  // use asymmetric values for test
+  uint16_t box_x = 10;
+  uint16_t box_y = 15;
+  uint16_t box_w = 70;
+  uint16_t box_h = 20;
+  uint16_t cursor_y = box_y + box_h - 6;
+  if (M5.Ink.epd2.WIDTH < 104) cursor_y = box_y + 6;
+  float value = 13.95;
+  uint16_t incr = M5.Ink.epd2.hasFastPartialUpdate ? 1 : 3;
+  M5.Ink.setFont(&FreeMonoBold9pt7b);
+  if (M5.Ink.epd2.WIDTH < 104) M5.Ink.setFont(0);
+  M5.Ink.setTextColor(GxEPD_BLACK);
+  // show where the update box is
+  for (uint16_t r = 0; r < 4; r++)
+  {
+    M5.Ink.setRotation(r);
+    M5.Ink.setPartialWindow(box_x, box_y, box_w, box_h);
+    M5.Ink.firstPage();
+    do
+    {
+      M5.Ink.fillRect(box_x, box_y, box_w, box_h, GxEPD_BLACK);
+      //M5.Ink.fillScreen(GxEPD_BLACK);
+    }
+    while (M5.Ink.nextPageBW());
+    delay(2000);
+    M5.Ink.firstPage();
+    do
+    {
+      M5.Ink.fillRect(box_x, box_y, box_w, box_h, GxEPD_WHITE);
+    }
+    while (M5.Ink.nextPageBW());
+    delay(1000);
+  }
+  //return;
+  // show updates in the update box
+  for (uint16_t r = 0; r < 4; r++)
+  {
+    M5.Ink.setRotation(r);
+    M5.Ink.setPartialWindow(box_x, box_y, box_w, box_h);
+    for (uint16_t i = 1; i <= 10; i += incr)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillRect(box_x, box_y, box_w, box_h, GxEPD_WHITE);
+        M5.Ink.setCursor(box_x, cursor_y);
+        M5.Ink.print(value * i, 2);
+      }
+      while (M5.Ink.nextPageBW());
+      delay(500);
+    }
+    delay(1000);
+    M5.Ink.firstPage();
+    do
+    {
+      M5.Ink.fillRect(box_x, box_y, box_w, box_h, GxEPD_WHITE);
+    }
+    while (M5.Ink.nextPageBW());
+    delay(1000);
+  }
+}
+
+void drawGrid()
+{
+  uint16_t x, y;
+  M5.Ink.firstPage();
+  do
+  {
+    x = 0;
+    do
+    {
+      M5.Ink.drawLine(x, 0, x, M5.Ink.height() - 1, GxEPD_BLACK);
+      x += 10;
+    }
+    while (x < M5.Ink.width());
+    y = 0;
+    do
+    {
+      M5.Ink.drawLine(0, y, M5.Ink.width() - 1, y, GxEPD_BLACK);
+      y += 10;
+    }
+    while (y < M5.Ink.height());
+    x = 0;
+    do
+    {
+      M5.Ink.fillCircle(x, M5.Ink.height() / 2, 3, GxEPD_BLACK);
+      x += 50;
+    }
+    while (x <= M5.Ink.width());
+    y = 0;
+    do
+    {
+      M5.Ink.fillCircle(M5.Ink.width() / 2, y, 3, GxEPD_BLACK);
+      y += 50;
+    }
+    while (y <= M5.Ink.height());
+  }
+  while (M5.Ink.nextPage());
+}
+
+void drawBitmaps()
+{
+  M5.Ink.setRotation(0);
+  M5.Ink.setFullWindow();
+#ifdef _GxBitmaps80x128_H_
+  drawBitmaps80x128();
+#endif
+#ifdef _GxBitmaps152x152_H_
+  drawBitmaps152x152();
+#endif
+#ifdef _GxBitmaps104x212_H_
+  drawBitmaps104x212();
+#endif
+#ifdef _GxBitmaps128x250_H_
+  drawBitmaps128x250();
+#endif
+#ifdef _GxBitmaps128x296_H_
+  drawBitmaps128x296();
+#endif
+#ifdef _GxBitmaps152x296_H_
+  drawBitmaps152x296();
+#endif
+#ifdef _GxBitmaps240x320_H_
+  drawBitmaps240x320();
+#endif
+#ifdef _GxBitmaps176x264_H_
+  drawBitmaps176x264();
+#endif
+#ifdef _GxBitmaps240x416_H_
+  drawBitmaps240x416();
+#endif
+#ifdef _GxBitmaps400x300_H_
+  drawBitmaps400x300();
+#endif
+#ifdef _GxBitmaps640x384_H_
+  drawBitmaps640x384();
+#endif
+#ifdef _GxBitmaps648x480_H_
+  drawBitmaps648x480();
+#endif
+#ifdef _GxBitmaps800x480_H_
+  drawBitmaps800x480();
+#endif
+
+  // 3-color
+#ifdef _GxBitmaps3c104x212_H_
+  drawBitmaps3c104x212();
+#endif
+#ifdef _GxBitmaps3c128x250_H_
+  drawBitmaps3c128x250();
+#endif
+#ifdef _GxBitmaps3c128x296_H_
+  drawBitmaps3c128x296();
+#endif
+#ifdef _GxBitmaps3c152x296_H_
+  drawBitmaps3c152x296();
+#endif
+#ifdef _GxBitmaps3c176x264_H_
+  drawBitmaps3c176x264();
+#endif
+#ifdef _GxBitmaps3c400x300_H_
+  drawBitmaps3c400x300();
+#endif
+#ifdef _GxBitmaps3c648x480_H_
+  drawBitmaps3c648x480();
+#endif
+#ifdef _GxBitmaps3c800x480_H_
+  drawBitmaps3c800x480();
+#endif
+
+  if ((M5.Ink.epd2.WIDTH >= 200) && (M5.Ink.epd2.HEIGHT >= 200))
+  {
+    // show these after the specific bitmaps
+#ifdef _GxBitmaps200x200_H_
+    drawBitmaps200x200();
+#endif
+#if defined(ESP32) && defined(_GxBitmaps1360x480_H_)
+    drawBitmaps1360x480();
+#endif
+    // 3-color
+#ifdef _GxBitmaps3c200x200_H_
+    drawBitmaps3c200x200();
+#endif
+  }
+
+}
+
+#ifdef _GxBitmaps80x128_H_
+void drawBitmaps80x128()
+{
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap80x128_1, Bitmap80x128_2, Bitmap80x128_3, Bitmap80x128_4, Bitmap80x128_5
+  };
+  if ((M5.Ink.epd2.WIDTH == 80) && (M5.Ink.epd2.HEIGHT == 128))
+  {
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmaps[i], 80, 128, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+    M5.Ink.firstPage();
+    do
+    {
+      M5.Ink.fillScreen(GxEPD_WHITE);
+      M5.Ink.drawBitmap(0, 0, WS_Bitmap80x128, 80, 128, GxEPD_BLACK);
+    }
+    while (M5.Ink.nextPage());
+    delay(2000);
+  }
+}
+#endif
+
+#ifdef _GxBitmaps152x152_H_
+void drawBitmaps152x152()
+{
+#if !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap152x152_1, Bitmap152x152_2, Bitmap152x152_3
+  };
+#else
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap152x152_1, Bitmap152x152_2, Bitmap152x152_3
+  };
+#endif
+  if ((M5.Ink.epd2.WIDTH == 152) && (M5.Ink.epd2.HEIGHT == 152))
+  {
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmaps[i], 152, 152, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps200x200_H_
+void drawBitmaps200x200()
+{
+#if defined(ARDUINO_AVR_PRO)
+  const unsigned char* bitmaps[] =
+  {
+    logo200x200
+  };
+#elif defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    logo200x200, //first200x200
+  };
+#elif defined(_BOARD_GENERIC_STM32F103C_H_) || defined(STM32F1xx)
+  const unsigned char* bitmaps[] =
+  {
+    logo200x200, first200x200, second200x200, third200x200, //fourth200x200, fifth200x200, sixth200x200, senventh200x200, eighth200x200
+  };
+#else
+  const unsigned char* bitmaps[] =
+  {
+    logo200x200, first200x200, second200x200, third200x200, fourth200x200, fifth200x200, sixth200x200, senventh200x200, eighth200x200
+    //logo200x200, first200x200, second200x200, fourth200x200, third200x200, fifth200x200, sixth200x200, senventh200x200, eighth200x200 // ED037TC1 test
+  };
+#endif
+  if (M5.Ink.epd2.hasColor) return; // to avoid many long refreshes
+  if ((M5.Ink.epd2.WIDTH == 200) && (M5.Ink.epd2.HEIGHT == 200) && !M5.Ink.epd2.hasColor)
+  {
+    bool m = M5.Ink.mirror(true);
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmaps[i], 200, 200, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+    M5.Ink.mirror(m);
+  }
+  //else
+  {
+    bool mirror_y = (M5.Ink.epd2.panel != GxEPD2::GDE0213B1);
+    M5.Ink.clearScreen(); // use default for white
+    int16_t x = (int16_t(M5.Ink.epd2.WIDTH) - 200) / 2;
+    int16_t y = (int16_t(M5.Ink.epd2.HEIGHT) - 200) / 2;
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.drawImage(bitmaps[i], x, y, 200, 200, false, mirror_y, true);
+      delay(2000);
+    }
+  }
+  bool mirror_y = (M5.Ink.epd2.panel != GxEPD2::GDE0213B1);
+  for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+  {
+    int16_t x = -60;
+    int16_t y = -60;
+    for (uint16_t j = 0; j < 10; j++)
+    {
+      M5.Ink.writeScreenBuffer(); // use default for white
+      M5.Ink.writeImage(bitmaps[i], x, y, 200, 200, false, mirror_y, true);
+      M5.Ink.refresh(true);
+      if (M5.Ink.epd2.hasFastPartialUpdate)
+      {
+        // for differential update: set previous buffer equal to current buffer in controller
+        M5.Ink.epd2.writeScreenBufferAgain(); // use default for white
+        M5.Ink.epd2.writeImageAgain(bitmaps[i], x, y, 200, 200, false, mirror_y, true);
+      }
+      delay(2000);
+      x += M5.Ink.epd2.WIDTH / 4;
+      y += M5.Ink.epd2.HEIGHT / 4;
+      if ((x >= int16_t(M5.Ink.epd2.WIDTH)) || (y >= int16_t(M5.Ink.epd2.HEIGHT))) break;
+    }
+    if (!M5.Ink.epd2.hasFastPartialUpdate) break; // comment out for full show
+    break; // comment out for full show
+  }
+  M5.Ink.writeScreenBuffer(); // use default for white
+  M5.Ink.writeImage(bitmaps[0], int16_t(0), 0, 200, 200, false, mirror_y, true);
+  M5.Ink.writeImage(bitmaps[0], int16_t(int16_t(M5.Ink.epd2.WIDTH) - 200), int16_t(M5.Ink.epd2.HEIGHT) - 200, 200, 200, false, mirror_y, true);
+  M5.Ink.refresh(true);
+  // for differential update: set previous buffer equal to current buffer in controller
+  M5.Ink.epd2.writeScreenBufferAgain(); // use default for white
+  M5.Ink.epd2.writeImageAgain(bitmaps[0], int16_t(0), 0, 200, 200, false, mirror_y, true);
+  M5.Ink.epd2.writeImageAgain(bitmaps[0], int16_t(int16_t(M5.Ink.epd2.WIDTH) - 200), int16_t(M5.Ink.epd2.HEIGHT) - 200, 200, 200, false, mirror_y, true);
+  delay(2000);
+}
+#endif
+
+#ifdef _GxBitmaps104x212_H_
+void drawBitmaps104x212()
+{
+#if !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    WS_Bitmap104x212, Bitmap104x212_1, Bitmap104x212_2, Bitmap104x212_3
+  };
+#else
+  const unsigned char* bitmaps[] =
+  {
+    WS_Bitmap104x212, Bitmap104x212_1, Bitmap104x212_2, Bitmap104x212_3
+  };
+#endif
+  if ((M5.Ink.epd2.WIDTH == 104) && (M5.Ink.epd2.HEIGHT == 212) && !M5.Ink.epd2.hasColor)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawBitmap(0, 0, bitmaps[i], 104, 212, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps128x250_H_
+void drawBitmaps128x250()
+{
+#if !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap128x250_1, logo128x250, first128x250, second128x250, third128x250
+  };
+#else
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap128x250_1, logo128x250, first128x250, second128x250, third128x250
+  };
+#endif
+  if ((M5.Ink.epd2.WIDTH == 128) && (M5.Ink.epd2.HEIGHT == 250) && !M5.Ink.epd2.hasColor)
+  {
+    bool m = M5.Ink.mirror(true);
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmaps[i], 128, 250, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+    M5.Ink.mirror(m);
+  }
+}
+#endif
+
+#ifdef _GxBitmaps128x296_H_
+void drawBitmaps128x296()
+{
+#if !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap128x296_1, logo128x296, first128x296, second128x296, third128x296
+  };
+#else
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap128x296_1, logo128x296 //, first128x296, second128x296, third128x296
+  };
+#endif
+  if ((M5.Ink.epd2.WIDTH == 128) && (M5.Ink.epd2.HEIGHT == 296) && !M5.Ink.epd2.hasColor)
+  {
+    bool m = M5.Ink.mirror(true);
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmaps[i], 128, 296, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+    M5.Ink.mirror(m);
+  }
+}
+#endif
+
+#ifdef _GxBitmaps152x296_H_
+void drawBitmaps152x296()
+{
+#if !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap152x296_1, Bitmap152x296_2, Bitmap152x296_3
+  };
+#else
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap152x296_1, Bitmap152x296_2, Bitmap152x296_3
+  };
+#endif
+  if ((M5.Ink.epd2.WIDTH == 152) && (M5.Ink.epd2.HEIGHT == 296) && !M5.Ink.epd2.hasColor)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmaps[i], 152, 296, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps240x320_H_
+void drawBitmaps240x320()
+{
+#if !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap240x320_1, Bitmap240x320_2, Bitmap240x320_3, Bitmap240x320_4, Bitmap240x320_5
+  };
+#else
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap240x320_1, Bitmap240x320_2
+  };
+#endif
+  if ((M5.Ink.epd2.WIDTH == 240) && (M5.Ink.epd2.HEIGHT == 320) && !M5.Ink.epd2.hasColor)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmaps[i], 240, 320, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps176x264_H_
+void drawBitmaps176x264()
+{
+#if !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap176x264_1, Bitmap176x264_2, Bitmap176x264_3, Bitmap176x264_4, Bitmap176x264_5
+  };
+#else
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap176x264_1, Bitmap176x264_2 //, Bitmap176x264_3, Bitmap176x264_4, Bitmap176x264_5
+  };
+#endif
+  if ((M5.Ink.epd2.WIDTH == 176) && (M5.Ink.epd2.HEIGHT == 264) && !M5.Ink.epd2.hasColor)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmaps[i], 176, 264, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps240x416_H_
+void drawBitmaps240x416()
+{
+#if !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap240x416_1, Bitmap240x416_2, Bitmap240x416_3
+  };
+#else
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap240x460_1, Bitmap240x460_2, Bitmap240x460_3
+  };
+#endif
+  if ((M5.Ink.epd2.WIDTH == 240) && (M5.Ink.epd2.HEIGHT == 416) && !M5.Ink.epd2.hasColor)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmaps[i], 240, 416, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps400x300_H_
+void drawBitmaps400x300()
+{
+#if !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap400x300_1, Bitmap400x300_2
+  };
+#else
+  const unsigned char* bitmaps[] = {}; // not enough code space
+#endif
+  if ((M5.Ink.epd2.WIDTH == 400) && (M5.Ink.epd2.HEIGHT == 300) && !M5.Ink.epd2.hasColor)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmaps[i], 400, 300, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps640x384_H_
+void drawBitmaps640x384()
+{
+#if !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap640x384_1, Bitmap640x384_2
+  };
+#else
+  const unsigned char* bitmaps[] = {}; // not enough code space
+#endif
+  if ((M5.Ink.epd2.WIDTH == 640) && (M5.Ink.epd2.HEIGHT == 384))
+  {
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmaps[i], 640, 384, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps648x480_H_
+void drawBitmaps648x480()
+{
+#if !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap648x480_1, Bitmap648x480_2, Bitmap648x480_3
+  };
+#else
+  const unsigned char* bitmaps[] = {}; // not enough code space
+#endif
+  if ((M5.Ink.epd2.WIDTH == 648) && (M5.Ink.epd2.HEIGHT == 480) && !M5.Ink.epd2.hasColor)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawBitmap(0, 0, bitmaps[i], 648, 480, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps800x480_H_
+void drawBitmaps800x480()
+{
+#if defined(ARDUINO_UNOR4_MINIMA) || defined(ARDUINO_UNOR4_WIFI)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap800x480_3, Bitmap800x480_4
+  };
+#elif !defined(__AVR)
+  const unsigned char* bitmaps[] =
+  {
+    Bitmap800x480_1, Bitmap800x480_2, Bitmap800x480_3, Bitmap800x480_4
+  };
+#else
+  const unsigned char* bitmaps[] = {}; // not enough code space
+#endif
+  if ((M5.Ink.epd2.WIDTH == 800) && (M5.Ink.epd2.HEIGHT == 480))
+  {
+    for (uint16_t i = 0; i < sizeof(bitmaps) / sizeof(char*); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawBitmap(0, 0, bitmaps[i], 800, 480, GxEPD_BLACK);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+    if ((M5.Ink.epd2.panel == GxEPD2::GDEW075T7) || (M5.Ink.epd2.panel == GxEPD2::GDEY075T7))
+    {
+      // avoid ghosting caused by OTP waveform
+      M5.Ink.clearScreen();
+      M5.Ink.refresh(false); // full update
+    }
+  }
+}
+#endif
+
+#if defined(ESP32) && defined(_GxBitmaps960x640_H_)
+void drawBitmaps960x640()
+{
+  if ((M5.Ink.epd2.WIDTH == 960) && (M5.Ink.epd2.HEIGHT == 640) && !M5.Ink.epd2.hasColor)
+  {
+    M5.Ink.drawImage(Bitmap960x640_1, 0, 0, 960, 640, false, true, true); delay(5000);
+    M5.Ink.drawImage(Bitmap960x640_2, 0, 0, 960, 640, false, true, true); delay(5000);
+    M5.Ink.drawImage(Bitmap960x640_3, 0, 0, 960, 640, false, true, true); delay(5000);
+  }
+}
+#endif
+
+#if defined(ESP32) && defined(_GxBitmaps960x680_H_)
+void drawBitmaps960x680()
+{
+  if ((M5.Ink.epd2.WIDTH == 960) && (M5.Ink.epd2.HEIGHT == 680) && !M5.Ink.epd2.hasColor)
+  {
+    M5.Ink.drawImage(Bitmap960x680_1, 0, 0, 960, 680, false, true, true); delay(5000);
+    M5.Ink.drawImage(Bitmap960x680_2, 0, 0, 960, 680, false, true, true); delay(5000);
+  }
+}
+#endif
+
+#ifdef _WS_Bitmaps800x600_H_
+void drawBitmaps800x600()
+{
+#if defined(ESP8266) || defined(ESP32)
+  if ((M5.Ink.epd2.panel == GxEPD2::ED060SCT) || (M5.Ink.epd2.panel == GxEPD2::ED060KC1) || (M5.Ink.epd2.panel == GxEPD2::ED078KC2))
+  {
+    //    Serial.print("sizeof(WS_zoo_800x600) is "); Serial.println(sizeof(WS_zoo_800x600));
+    M5.Ink.drawNative(WS_zoo_800x600, 0, 0, 0, 800, 600, false, false, true);
+    delay(2000);
+    //    Serial.print("sizeof(WS_pic_1200x825) is "); Serial.println(sizeof(WS_pic_1200x825));
+    //    M5.Ink.drawNative((const uint8_t*)WS_pic_1200x825, 0, 0, 0, 1200, 825, false, false, true);
+    //    delay(2000);
+    //    Serial.print("sizeof(WS_acaa_1024x731) is "); Serial.println(sizeof(WS_acaa_1024x731));
+    //    M5.Ink.drawNative(WS_acaa_1024x731, 0, 0, 0, 1024, 731, false, false, true);
+    //    delay(2000);
+  }
+#endif
+}
+#endif
+
+#if defined(ESP32) && defined(_GxBitmaps1304x984_H_)
+void drawBitmaps1304x984()
+{
+  if (M5.Ink.epd2.panel == GxEPD2::GDEW1248T3)
+  {
+    M5.Ink.drawImage(Bitmap1304x984, 0, 0, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, false, false, true);
+  }
+}
+#endif
+
+#if defined(ESP32) && defined(_GxBitmaps1360x480_H_)
+void drawBitmaps1360x480()
+{
+  if (M5.Ink.epd2.panel == GxEPD2::GDEM1085T51)
+  {
+    M5.Ink.drawImage(Bitmap1360x480_1, 0, 0, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, false, false, true);
+    delay(2000);
+    M5.Ink.drawImage(Bitmap1360x480_p1, 0, 0, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, false, false, true);
+    delay(1000);
+    M5.Ink.drawImage(Bitmap1360x480_p2, 0, 0, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, false, false, true);
+    delay(1000);
+    M5.Ink.drawImage(Bitmap1360x480_p3, 0, 0, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, false, false, true);
+    delay(1000);
+    M5.Ink.clearScreen();
+    int16_t wp = M5.Ink.epd2.WIDTH / 5;
+    int16_t hp = M5.Ink.epd2.HEIGHT / 5;
+    for (int16_t i = 0; i < 5; i++)
+    {
+      for (int16_t j = 0; j < 5; j++)
+      {
+        M5.Ink.writeImagePart(Bitmap1360x480_1, i * wp, j * hp, 1360, 480, i * wp, j * hp, wp, hp, false, false, true);
+        M5.Ink.refresh(true);
+        delay(500);
+      }
+    }
+  }
+}
+#endif
+
+struct bitmap_pair
+{
+  const unsigned char* black;
+  const unsigned char* red;
+};
+
+#ifdef _GxBitmaps3c200x200_H_
+void drawBitmaps3c200x200()
+{
+  bitmap_pair bitmap_pairs[] =
+  {
+    //{Bitmap3c200x200_black, Bitmap3c200x200_red},
+    {WS_Bitmap3c200x200_black, WS_Bitmap3c200x200_red}
+  };
+  if (M5.Ink.epd2.panel == GxEPD2::GDEW0154Z04)
+  {
+    M5.Ink.firstPage();
+    do
+    {
+      M5.Ink.fillScreen(GxEPD_WHITE);
+      // Bitmap3c200x200_black has 2 bits per pixel
+      // taken from Adafruit_GFX.cpp, modified
+      int16_t byteWidth = (M5.Ink.epd2.WIDTH + 7) / 8; // Bitmap scanline pad = whole byte
+      uint8_t byte = 0;
+      for (int16_t j = 0; j < M5.Ink.epd2.HEIGHT; j++)
+      {
+        for (int16_t i = 0; i < M5.Ink.epd2.WIDTH; i++)
+        {
+          if (i & 3) byte <<= 2;
+          else
+          {
+#if defined(__AVR) || defined(ESP8266) || defined(ESP32)
+            byte = pgm_read_byte(&Bitmap3c200x200_black[j * byteWidth * 2 + i / 4]);
+#else
+            byte = Bitmap3c200x200_black[j * byteWidth * 2 + i / 4];
+#endif
+          }
+          if (!(byte & 0x80))
+          {
+            M5.Ink.drawPixel(i, j, GxEPD_BLACK);
+          }
+        }
+      }
+      M5.Ink.drawInvertedBitmap(0, 0, Bitmap3c200x200_red, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_RED);
+    }
+    while (M5.Ink.nextPage());
+    delay(2000);
+    for (uint16_t i = 0; i < sizeof(bitmap_pairs) / sizeof(bitmap_pair); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmap_pairs[i].black, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_BLACK);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmap_pairs[i].red, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_RED);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+  if (M5.Ink.epd2.hasColor)
+  {
+    M5.Ink.clearScreen(); // use default for white
+    int16_t x = (int16_t(M5.Ink.epd2.WIDTH) - 200) / 2;
+    int16_t y = (int16_t(M5.Ink.epd2.HEIGHT) - 200) / 2;
+    for (uint16_t i = 0; i < sizeof(bitmap_pairs) / sizeof(bitmap_pair); i++)
+    {
+      M5.Ink.drawImage(bitmap_pairs[i].black, bitmap_pairs[i].red, x, y, 200, 200, false, false, true);
+      delay(2000);
+    }
+    for (uint16_t i = 0; i < sizeof(bitmap_pairs) / sizeof(bitmap_pair); i++)
+    {
+      int16_t x = -60;
+      int16_t y = -60;
+      for (uint16_t j = 0; j < 10; j++)
+      {
+        M5.Ink.writeScreenBuffer(); // use default for white
+        M5.Ink.writeImage(bitmap_pairs[i].black, bitmap_pairs[i].red, x, y, 200, 200, false, false, true);
+        M5.Ink.refresh();
+        delay(1000);
+        x += M5.Ink.epd2.WIDTH / 4;
+        y += M5.Ink.epd2.HEIGHT / 4;
+        if ((x >= int16_t(M5.Ink.epd2.WIDTH)) || (y >= int16_t(M5.Ink.epd2.HEIGHT))) break;
+      }
+    }
+    M5.Ink.writeScreenBuffer(); // use default for white
+    M5.Ink.writeImage(bitmap_pairs[0].black, bitmap_pairs[0].red, 0, 0, 200, 200, false, false, true);
+    M5.Ink.writeImage(bitmap_pairs[0].black, bitmap_pairs[0].red, int16_t(M5.Ink.epd2.WIDTH) - 200, int16_t(M5.Ink.epd2.HEIGHT) - 200, 200, 200, false, false, true);
+    M5.Ink.refresh();
+    delay(2000);
+  }
+}
+#endif
+
+#ifdef _GxBitmaps3c104x212_H_
+void drawBitmaps3c104x212()
+{
+
+  bitmap_pair bitmap_pairs[] =
+  {
+    {Bitmap3c104x212_1_black, Bitmap3c104x212_1_red},
+    {Bitmap3c104x212_2_black, Bitmap3c104x212_2_red},
+    {WS_Bitmap3c104x212_black, WS_Bitmap3c104x212_red}
+  };
+
+  if (M5.Ink.epd2.panel == GxEPD2::GDEW0213Z16)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmap_pairs) / sizeof(bitmap_pair); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmap_pairs[i].black, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_BLACK);
+        if (bitmap_pairs[i].red == WS_Bitmap3c104x212_red)
+        {
+          M5.Ink.drawInvertedBitmap(0, 0, bitmap_pairs[i].red, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_RED);
+        }
+        else M5.Ink.drawBitmap(0, 0, bitmap_pairs[i].red, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_RED);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps3c128x250_H_
+void drawBitmaps3c128x250()
+{
+  if ((M5.Ink.epd2.WIDTH == 128) && (M5.Ink.epd2.HEIGHT == 250) && M5.Ink.epd2.hasColor)
+  {
+    bool mirrored = M5.Ink.mirror(true);
+    M5.Ink.firstPage();
+    do
+    {
+      M5.Ink.fillScreen(GxEPD_WHITE);
+      M5.Ink.drawInvertedBitmap(0, 0, Bitmap3c128x250_1_black, 128, 250, GxEPD_BLACK);
+      M5.Ink.drawInvertedBitmap(0, 0, Bitmap3c128x250_1_red, 128, 250, GxEPD_RED);
+    }
+    while (M5.Ink.nextPage());
+    delay(2000);
+
+    M5.Ink.firstPage();
+    do
+    {
+      M5.Ink.fillScreen(GxEPD_WHITE);
+      M5.Ink.drawInvertedBitmap(0, 0, Bitmap3c128x250_2_black, 128, 250, GxEPD_BLACK);
+      M5.Ink.drawBitmap(0, 0, Bitmap3c128x250_2_red, 128, 250, GxEPD_RED);
+    }
+    while (M5.Ink.nextPage());
+    delay(2000);
+
+    M5.Ink.mirror(mirrored);
+  }
+}
+#endif
+
+#ifdef _GxBitmaps3c128x296_H_
+void drawBitmaps3c128x296()
+{
+  bitmap_pair bitmap_pairs[] =
+  {
+    {Bitmap3c128x296_1_black, Bitmap3c128x296_1_red},
+    {Bitmap3c128x296_2_black, Bitmap3c128x296_2_red},
+    {WS_Bitmap3c128x296_black, WS_Bitmap3c128x296_red}
+  };
+
+  if ((M5.Ink.epd2.WIDTH == 128) && (M5.Ink.epd2.HEIGHT == 296) && M5.Ink.epd2.hasColor)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmap_pairs) / sizeof(bitmap_pair); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmap_pairs[i].black, 128, 296, GxEPD_BLACK);
+        if (bitmap_pairs[i].red == WS_Bitmap3c128x296_red)
+        {
+          M5.Ink.drawInvertedBitmap(0, 0, bitmap_pairs[i].red, 128, 296, GxEPD_RED);
+        }
+        else M5.Ink.drawBitmap(0, 0, bitmap_pairs[i].red, 128, 296, GxEPD_RED);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps3c152x296_H_
+void drawBitmaps3c152x296()
+{
+  bitmap_pair bitmap_pairs[] =
+  {
+    {Bitmap3c152x296_black, Bitmap3c152x296_red}
+  };
+  if (M5.Ink.epd2.panel == GxEPD2::GDEY0266Z90)
+  {
+    bool mirrored = M5.Ink.mirror(true);
+    for (uint16_t i = 0; i < sizeof(bitmap_pairs) / sizeof(bitmap_pair); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawBitmap(0, 0, bitmap_pairs[i].black, 152, 296, GxEPD_BLACK);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmap_pairs[i].red, 152, 296, GxEPD_RED);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+    M5.Ink.mirror(mirrored);
+  }
+}
+#endif
+
+#ifdef _GxBitmaps3c176x264_H_
+void drawBitmaps3c176x264()
+{
+  bitmap_pair bitmap_pairs[] =
+  {
+    {Bitmap3c176x264_black, Bitmap3c176x264_red}
+  };
+  if (M5.Ink.epd2.panel == GxEPD2::GDEW027C44)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmap_pairs) / sizeof(bitmap_pair); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawBitmap(0, 0, bitmap_pairs[i].black, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_BLACK);
+        M5.Ink.drawBitmap(0, 0, bitmap_pairs[i].red, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_RED);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps3c400x300_H_
+void drawBitmaps3c400x300()
+{
+
+  bitmap_pair bitmap_pairs[] =
+  {
+    {Bitmap3c400x300_1_black, Bitmap3c400x300_1_red},
+    {Bitmap3c400x300_2_black, Bitmap3c400x300_2_red},
+    {WS_Bitmap3c400x300_black, WS_Bitmap3c400x300_red}
+  };
+
+  if (M5.Ink.epd2.panel == GxEPD2::GDEW042Z15)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmap_pairs) / sizeof(bitmap_pair); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmap_pairs[i].black, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_BLACK);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmap_pairs[i].red, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_RED);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps3c648x480_H_
+void drawBitmaps3c648x480()
+{
+
+  bitmap_pair bitmap_pairs[] =
+  {
+    {Bitmap3c648x480_black, Bitmap3c648x480_red},
+    {Bitmap3c648x480_black_2, Bitmap3c648x480_red_2}
+  };
+
+  if ((M5.Ink.epd2.panel == GxEPD2::GDEW0583Z83) || (M5.Ink.epd2.panel == GxEPD2::GDEQ0583Z31))
+  {
+    for (uint16_t i = 0; i < sizeof(bitmap_pairs) / sizeof(bitmap_pair); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawBitmap(0, 0, bitmap_pairs[i].black, 648, 480, GxEPD_BLACK);
+        M5.Ink.drawBitmap(0, 0, bitmap_pairs[i].red, 648, 480, GxEPD_RED);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps3c800x480_H_
+void drawBitmaps3c800x480()
+{
+  bitmap_pair bitmap_pairs[] =
+  {
+    {Bitmap3c800x480_1_black, Bitmap3c800x480_1_red}
+  };
+
+  if (M5.Ink.epd2.panel == GxEPD2::GDEW075Z08)
+  {
+    for (uint16_t i = 0; i < sizeof(bitmap_pairs) / sizeof(bitmap_pair); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawBitmap(0, 0, bitmap_pairs[i].black, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_BLACK);
+        M5.Ink.drawBitmap(0, 0, bitmap_pairs[i].red, M5.Ink.epd2.WIDTH, M5.Ink.epd2.HEIGHT, GxEPD_RED);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+  }
+}
+#endif
+
+#ifdef _GxBitmaps3c880x528_H_
+void drawBitmaps3c880x528()
+{
+  bitmap_pair bitmap_pairs[] =
+  {
+    {Bitmap3c880x528_black, Bitmap3c880x528_red}
+  };
+
+  if (M5.Ink.epd2.panel == GxEPD2::GDEH075Z90)
+  {
+    bool m = M5.Ink.mirror(true);
+    for (uint16_t i = 0; i < sizeof(bitmap_pairs) / sizeof(bitmap_pair); i++)
+    {
+      M5.Ink.firstPage();
+      do
+      {
+        M5.Ink.fillScreen(GxEPD_WHITE);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmap_pairs[i].black, 880, 528, GxEPD_BLACK);
+        M5.Ink.drawInvertedBitmap(0, 0, bitmap_pairs[i].red, 880, 528, GxEPD_RED);
+      }
+      while (M5.Ink.nextPage());
+      delay(2000);
+    }
+    M5.Ink.mirror(m);
+  }
+}
+#endif
+
+#if defined(ESP32) && defined(_GxBitmaps3c960x640_H_)
+void drawBitmaps3c960x640()
+{
+  if ((M5.Ink.epd2.WIDTH == 960) && (M5.Ink.epd2.HEIGHT == 640) && M5.Ink.epd2.hasColor)
+  {
+    M5.Ink.drawImage(Bitmap3c960x640_black, Bitmap3c960x640_red, 0, 0, 960, 640, false, false, true);
+    delay(2000);
+  }
+}
+#endif
+
+#if defined(ESP32) && defined(_GxBitmaps3c960x680_H_)
+void drawBitmaps3c960x680()
+{
+  if ((M5.Ink.epd2.WIDTH == 960) && (M5.Ink.epd2.HEIGHT == 680) && M5.Ink.epd2.hasColor)
+  {
+    M5.Ink.drawImage(Bitmap3c960x680_black, Bitmap3c960x680_red, 0, 0, 960, 680, false, true, true);
+  }
+  delay(2000);
+}
+#endif
+
+#if defined(ESP32) && defined(_GxBitmaps3c1304x984_H_)
+void drawBitmaps3c1304x984()
+{
+  if (M5.Ink.epd2.panel == GxEPD2::GDEY1248Z51)
+  {
+    //M5.Ink.drawImage(Bitmap3c1304x984_black, Bitmap3c1304x984_red, 0, 0, 1304, 984, false, false, true);
+    M5.Ink.writeImage(0, Bitmap3c1304x984_red, 0, 0, 1304, 984, true, false, true); // red bitmap is inverted
+    M5.Ink.drawImage(Bitmap3c1304x984_black, 0, 0, 0, 1304, 984, true, false, true); // black bitmap is normal
+  }
+}
+#endif
+
+void drawGraphics()
+{
+  M5.Ink.setRotation(0);
+  M5.Ink.firstPage();
+  do
+  {
+    M5.Ink.drawRect(M5.Ink.width() / 8, M5.Ink.height() / 8, M5.Ink.width() * 3 / 4, M5.Ink.height() * 3 / 4, GxEPD_BLACK);
+    M5.Ink.drawLine(M5.Ink.width() / 8, M5.Ink.height() / 8, M5.Ink.width() * 7 / 8, M5.Ink.height() * 7 / 8, GxEPD_BLACK);
+    M5.Ink.drawLine(M5.Ink.width() / 8, M5.Ink.height() * 7 / 8, M5.Ink.width() * 7 / 8, M5.Ink.height() / 8, GxEPD_BLACK);
+    M5.Ink.drawCircle(M5.Ink.width() / 2, M5.Ink.height() / 2, M5.Ink.height() / 4, GxEPD_BLACK);
+    M5.Ink.drawPixel(M5.Ink.width() / 4, M5.Ink.height() / 2 , GxEPD_BLACK);
+    M5.Ink.drawPixel(M5.Ink.width() * 3 / 4, M5.Ink.height() / 2 , GxEPD_BLACK);
+  }
+  while (M5.Ink.nextPage());
+}
